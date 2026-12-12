@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+from codecs import charmap_decode
+from itertools import cycle
+from operator import xor
+
 FIRST = 0x0100
 SIZE = 256
 MAX_INPUT_CHARS = 1024 * 1024
@@ -16,14 +20,17 @@ def mask(index: int) -> int:
     return (73 * index + 41) % SIZE
 
 
+_MASK_PERIOD = bytes(mask(i) for i in range(SIZE))
+_ALPHABET = {i: FIRST + i for i in range(SIZE)}
+
+
 def encode(text: str) -> str:
     check_input(text)
     data = text.encode("utf-8")
     if len(data) > MAX_TEXT_BYTES:
         raise ValueError("Text exceeds 1 MiB of UTF-8 data.")
-    return "".join(
-        chr(FIRST + (byte ^ mask(i))) for i, byte in enumerate(data)
-    )
+    data = bytes(map(xor, data, cycle(_MASK_PERIOD)))
+    return charmap_decode(data, "strict", _ALPHABET)[0]
 
 
 def compact(code: str) -> str:
