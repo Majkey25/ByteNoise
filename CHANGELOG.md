@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2
+
+- Keep desktop edits and line endings intact when saving conversions.
+- Prevent copying or downloading stale browser output after an edit or a file import.
+
 ## 0.1.1
 
 - Bound desktop and browser text conversions and file reads without truncating input.
