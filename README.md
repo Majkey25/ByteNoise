@@ -61,6 +61,17 @@ output can be opened again. Oversized or unreadable files leave existing input i
 
 ## How It Works
 
+Try encoding `A`. Its UTF-8 byte is 65. At position zero the mask is 41, so the masked byte is 104 and the output is `Ũ` (U+0168).
+
+```mermaid
+flowchart LR
+    A["A"] -->|UTF-8| B["65"]
+    B -->|XOR 41| C["104"]
+    C -->|Add 256| D["Ũ"]
+```
+
+Reverse the steps to recover `A`. For a character such as `č`, UTF-8 produces two bytes, so you get two output characters. The [codec](src/bytenoise/codec.py) restarts the mask for each blank-line-separated block. Keep that separator when pasting two independently encoded messages.
+
 ByteNoise encodes text as UTF-8 bytes, XORs each byte with a deterministic mask,
 then stores each result as a Unicode character starting at `0x0100`.
 
