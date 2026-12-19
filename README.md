@@ -127,6 +127,10 @@ Check the static web app locally:
 python -m http.server 8765 --directory docs
 ```
 
+## Contributing
+
+Anyone can contribute. See [Contributing](CONTRIBUTING.md) for the fork-and-PR process and how to check your change.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
