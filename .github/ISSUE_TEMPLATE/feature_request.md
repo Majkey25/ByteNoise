@@ -1,11 +1,16 @@
 ---
-name: Feature request
-about: Suggest a focused improvement
+name: "Feature proposal"
+about: "Propose one improvement and its acceptance check"
 title: "[Feature]: "
 labels: enhancement
 assignees: ""
 ---
 
-## Problem
+Describe the problem before suggesting an implementation. For a substantial change, agree on scope with a maintainer before starting work.
 
-## Proposed change
+## User problem
+
+## Smallest useful change
+
+## How to verify
+

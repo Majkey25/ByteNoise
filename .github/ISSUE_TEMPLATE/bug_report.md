@@ -1,18 +1,18 @@
 ---
-name: Bug report
-about: Report broken behavior
+name: "Bug report"
+about: "Report a reproducible problem"
 title: "[Bug]: "
 labels: bug
 assignees: ""
 ---
 
-## What happened?
+Search existing issues first. Use a small reproducible example and remove private data. For sensitive reports, follow CONTRIBUTING.md instead of posting details here.
+
+## Version and environment
 
 ## Steps to reproduce
 
-## Expected behavior
+## Expected result
 
-## Environment
+## Actual result
 
-- OS:
-- Python:
