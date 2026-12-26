@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The web converter uses Solid 2 and TypeScript. It can compute mask bytes
+  with a local Blood WebAssembly module and keeps the original text format.
+
 ## 0.1.2
 
 - Keep desktop edits and line endings intact when saving conversions.
