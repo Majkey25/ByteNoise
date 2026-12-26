@@ -1,0 +1,8 @@
+namespace bytenoise;
+
+/// Four consecutive bytes of the desktop codec mask, least significant byte first.
+@export("mask4")
+pub fn mask4(start: u32) -> u32 {
+    let a = (start & 255) * 73 + 41
+    (a & 255) | (((a + 73) & 255) << 8) | (((a + 146) & 255) << 16) | (((a + 219) & 255) << 24)
+}
