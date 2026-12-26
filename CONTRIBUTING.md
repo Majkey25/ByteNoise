@@ -23,8 +23,9 @@ uvx --from ty==1.0.0 ty check src tests ByteNoise.pyw
 python -m unittest discover -s tests -v
 ```
 
-For web changes, also open `docs/index.html` through a local server and verify
-desktop and mobile widths.
+For web changes, use Node.js 24.15+ LTS or 26+. Run `npm ci` and `npm test` to build
+and test the converter. Serve `docs/` locally and verify desktop and mobile
+widths. Keep the generated `docs/assets/app.js` out of Git.
 
 ## What to put in the PR
 

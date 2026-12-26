@@ -19,8 +19,10 @@ GitHub Pages version:
 https://majkey25.github.io/ByteNoise/
 ```
 
-The web app is static HTML/CSS/JavaScript in [`docs/`](docs/). It has no build
-step and no runtime dependencies.
+The converter uses [Solid 2 and TypeScript](web/). Vite builds a local script
+for [GitHub Pages](docs/). The [Blood module](blood/) supplies four mask bytes
+at a time through WebAssembly. TypeScript handles the same operation while it
+loads and if the browser blocks it. Text and files stay on the device.
 
 ## Run
 
@@ -53,7 +55,7 @@ python -m bytenoise
 - Ignore pasted spaces and line breaks while decoding.
 - Open a UTF-8 text file through a file picker.
 - Save or copy converted output.
-- No third-party runtime dependencies.
+- The desktop app uses only the Python standard library.
 
 Both apps encode up to 1 MiB of UTF-8 text and decode up to 1,048,576 input
 characters, including whitespace. Files are limited to 2 MiB so saved ByteNoise
@@ -89,6 +91,8 @@ format for backward compatibility.
 .
 ├── ByteNoise.pyw              # Windows double-click launcher
 ├── docs/                      # GitHub Pages web app
+├── web/                       # Solid converter and TypeScript codec
+├── blood/                     # WebAssembly mask source and verification
 ├── src/bytenoise/             # Desktop app package
 ├── .github/workflows/         # CI and Pages deployment
 ├── README.md
@@ -116,14 +120,16 @@ python -m compileall -q ByteNoise.pyw src/bytenoise
 python -m pip install ruff
 ruff check .
 python -m unittest discover -s tests -v
-node --test tests/test_web.mjs
 python -m pip install --require-hashes --only-binary=:all: -r requirements-build.txt
 python -m build --no-isolation
 ```
 
-Check the static web app locally:
+Use Node.js 24.15+ LTS or 26+ to build and test the web app. The build writes
+`docs/assets/app.js`. Pages builds the same file before publishing.
 
 ```powershell
+npm ci
+npm test
 python -m http.server 8765 --directory docs
 ```
 
