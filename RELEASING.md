@@ -7,7 +7,8 @@
    python -m compileall -q ByteNoise.pyw src/bytenoise
    ruff check .
    python -m unittest discover -s tests -v
-   node --test tests/test_web.mjs
+   npm ci
+   npm test
    python -m pip install --require-hashes --only-binary=:all: -r requirements-build.txt
    python -m build --no-isolation
    ```
@@ -20,4 +21,6 @@
    git push origin main v0.1.1
    ```
 
-GitHub Pages deploys from `docs/` after `main` is pushed.
+GitHub Pages builds the browser bundle, runs its tests and deploys
+`docs/` after a push to `main`. Browser-only changes do not need a
+desktop release tag.
