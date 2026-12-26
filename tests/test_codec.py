@@ -24,12 +24,14 @@ LEGACY_DIRECT = (
 
 class CodecTest(unittest.TestCase):
     def test_encode_matches_format_across_mask_wrap(self) -> None:
-        text = "\x00" * 256 + "ž🙂A"
+        # Split a UTF-8 character across the 64 KiB processing boundary.
+        text = "\x00" * 65535 + "ž🙂A"
         expected = "".join(
             chr(0x0100 + (byte ^ ((73 * index + 41) % 256)))
             for index, byte in enumerate(text.encode("utf-8"))
         )
         self.assertEqual(encode(text), expected)
+        self.assertEqual(decode(expected), text)
 
     @unittest.skipIf(tracemalloc.is_tracing(), "Requires a fresh allocation trace")
     def test_encode_peak_memory(self) -> None:
@@ -40,6 +42,17 @@ class CodecTest(unittest.TestCase):
         _, peak = tracemalloc.get_traced_memory()
         # Allow room for buffers and interpreter overhead, but no per-byte strings.
         self.assertLess(peak, 8 * MAX_TEXT_BYTES)
+
+    def test_zero_bytes_and_invalid_alphabet_boundaries(self) -> None:
+        for text in ("", ")", "\0" * 256 + ")", ")\0"):
+            self.assertEqual(decode(encode(text)), text)
+        self.assertEqual(encode(")"), "\u0100")
+        for char in ("\u00ff", "\u0200", "🙂", "\ud800"):
+            with self.assertRaises(ValueError) as error:
+                decode(encode("A") + char + "!")
+            self.assertEqual(
+                str(error.exception), f"Invalid ByteNoise character: {char!r}"
+            )
 
     def test_round_trip_ascii(self) -> None:
         self.assertEqual(decode(encode("hello")), "hello")

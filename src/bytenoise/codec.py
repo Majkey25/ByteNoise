@@ -1,8 +1,7 @@
 from __future__ import annotations
 
+import re
 from codecs import charmap_decode
-from itertools import cycle
-from operator import xor
 
 FIRST = 0x0100
 SIZE = 256
@@ -20,8 +19,22 @@ def mask(index: int) -> int:
     return (73 * index + 41) % SIZE
 
 
-_MASK_PERIOD = bytes(mask(i) for i in range(SIZE))
-_ALPHABET = {i: FIRST + i for i in range(SIZE)}
+_MASK_CHUNK = bytes(mask(i) for i in range(SIZE)) * 256
+_ALPHABET = "".join(chr(FIRST + i) for i in range(SIZE))
+_INVALID = re.compile(r"[^\u0100-\u01ff]")
+
+
+def _mask_chunk(data: bytes) -> bytes:
+    pattern = int.from_bytes(_MASK_CHUNK[: len(data)], "little")
+    return (int.from_bytes(data, "little") ^ pattern).to_bytes(len(data), "little")
+
+
+def _apply_mask(data: bytes) -> bytes:
+    # Bound temporary integers and start each chunk on a mask period.
+    size = len(_MASK_CHUNK)
+    if len(data) <= size:
+        return _mask_chunk(data)
+    return b"".join(_mask_chunk(data[i : i + size]) for i in range(0, len(data), size))
 
 
 def encode(text: str) -> str:
@@ -29,7 +42,7 @@ def encode(text: str) -> str:
     data = text.encode("utf-8")
     if len(data) > MAX_TEXT_BYTES:
         raise ValueError("Text exceeds 1 MiB of UTF-8 data.")
-    data = bytes(map(xor, data, cycle(_MASK_PERIOD)))
+    data = _apply_mask(data)
     return charmap_decode(data, "strict", _ALPHABET)[0]
 
 
@@ -54,18 +67,17 @@ def code_blocks(code: str) -> list[str]:
 
 
 def decode_block(code: str) -> str:
-    values: list[int] = []
-    for char in compact(code):
-        value = ord(char) - FIRST
-        if not 0 <= value < SIZE:
-            raise ValueError(f"Invalid ByteNoise character: {char!r}")
-        values.append(value)
+    code = compact(code)
+    if invalid := _INVALID.search(code):
+        raise ValueError(f"Invalid ByteNoise character: {invalid.group()!r}")
+    # Each validated U+01xx character stores one byte in its low octet.
+    values = code.encode("utf-16-le")[::2]
 
     try:
-        return bytes(value ^ mask(i) for i, value in enumerate(values)).decode("utf-8")
+        return _apply_mask(values).decode("utf-8")
     except UnicodeDecodeError as masked_error:
         try:
-            return bytes(values).decode("utf-8")
+            return values.decode("utf-8")
         except UnicodeDecodeError:
             raise masked_error from None
 

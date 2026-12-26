@@ -7,42 +7,10 @@ const MAX_FILE_BYTES = 2 * MAX_INPUT_CHARS;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-type Mask4 = (start: number) => number;
+const alphabetDecoder = new TextDecoder("utf-16le");
 
 function mask(index: number) {
   return (73 * index + 41) % SIZE;
-}
-
-function fallbackMask4(start: number) {
-  return mask(start) | (mask(start + 1) << 8) | (mask(start + 2) << 16) | (mask(start + 3) << 24);
-}
-
-let mask4: Mask4 = fallbackMask4;
-
-export async function loadMask(url: URL) {
-  try {
-    const response = await fetch(url);
-    if (!response.ok) return;
-    const { instance } = await WebAssembly.instantiate(await response.arrayBuffer());
-    const packed = instance.exports.mask4;
-    if (typeof packed !== "function") return;
-    // Validate one entire mask period before using the module for user data.
-    for (let i = 0; i < SIZE; i += 4) {
-      if (packed(i) !== fallbackMask4(i)) return;
-    }
-    mask4 = packed as Mask4;
-  } catch {
-    // Conversions still work offline or when the browser blocks WebAssembly.
-  }
-}
-
-function applyMask(bytes: Uint8Array) {
-  for (let i = 0; i < bytes.length; i += 4) {
-    const word = mask4(i % SIZE);
-    for (let j = 0; j < 4 && i + j < bytes.length; j++) {
-      bytes[i + j] ^= word >>> (8 * j);
-    }
-  }
 }
 
 function checkInput(text: string) {
@@ -57,26 +25,33 @@ export function encode(text: string) {
   if (bytes.length > MAX_TEXT_BYTES) {
     throw new Error("Text exceeds 1 MiB of UTF-8 data.");
   }
-  applyMask(bytes);
-  return Array.from(bytes, byte => String.fromCharCode(FIRST + byte)).join("");
+  // Every output character is U+01xx. Write the two octets explicitly
+  // so the host byte order cannot change the string.
+  const units = new Uint8Array(2 * bytes.length);
+  for (let i = 0; i < bytes.length; i++) {
+    units[2 * i] = bytes[i] ^ mask(i);
+    units[2 * i + 1] = FIRST >>> 8;
+  }
+  return alphabetDecoder.decode(units);
 }
 
 function decodeBlock(code: string) {
-  const values = Uint8Array.from(code, char => {
-    const value = char.charCodeAt(0) - FIRST;
+  const bytes = new Uint8Array(code.length);
+  for (let i = 0; i < code.length; i++) {
+    const value = code.charCodeAt(i) - FIRST;
     if (value < 0 || value >= SIZE) {
-      throw new Error(`Invalid ByteNoise character: ${JSON.stringify(char)}`);
+      const char = String.fromCodePoint(code.codePointAt(i)!);
+      throw new Error("Invalid ByteNoise character: " + JSON.stringify(char));
     }
-    return value;
-  });
-  const masked = values.slice();
-  applyMask(masked);
+    bytes[i] = value ^ mask(i);
+  }
   try {
-    return decoder.decode(masked);
+    return decoder.decode(bytes);
   } catch (maskedError) {
     // Older versions used a direct offset without the mask.
     try {
-      return decoder.decode(values);
+      for (let i = 0; i < bytes.length; i++) bytes[i] ^= mask(i);
+      return decoder.decode(bytes);
     } catch {
       throw maskedError;
     }

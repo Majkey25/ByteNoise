@@ -1,6 +1,7 @@
 # Browser mask
 
-The web codec can use a small WebAssembly module built with Blood 0.0.23.
+The compatibility test checks the browser codec against Blood 0.0.23.
+The deployed converter does not load WebAssembly.
 Only byte positions cross the module boundary. No text, files or host
 functions are passed to it. This mask is reversible obfuscation.
 
@@ -9,7 +10,7 @@ target and wasm-ld. Set BLOOD_CC and BLOOD_WASM_LD if the compiler cannot
 find these tools. Run the following commands.
 
 ```sh
-blood build --emit cdylib --target wasm32 --release -o ../docs/assets/mask.wasm
+blood build --emit cdylib --target wasm32 --release -o mask.wasm
 node --test mask.test.mjs
 ```
 

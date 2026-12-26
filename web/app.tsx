@@ -1,6 +1,6 @@
 import { createSignal, flush } from "solid-js";
 import { render } from "@solidjs/web";
-import { decode, encode, loadMask, readInputFile } from "./codec.ts";
+import { decode, encode, readInputFile } from "./codec.ts";
 
 function Converter() {
   const [encoding, setEncoding] = createSignal(true);
@@ -213,5 +213,4 @@ function Converter() {
   );
 }
 
-void loadMask(new URL("assets/mask.wasm", document.baseURI));
 render(() => <Converter />, document.querySelector<HTMLElement>(".workspace")!);
