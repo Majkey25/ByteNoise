@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.1.3
 
-- The web converter uses Solid 2 and TypeScript. It can compute mask bytes
-  with a local Blood WebAssembly module and keeps the original text format.
+- Speed up text conversion on the desktop and in the browser. The format,
+  size limits and support for older files stay the same.
+- The Solid 2 and TypeScript converter works without fetching a WebAssembly
+  module. Tests compare it with the Blood reference implementation.
 
 ## 0.1.2
 

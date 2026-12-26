@@ -20,9 +20,9 @@ https://majkey25.github.io/ByteNoise/
 ```
 
 The converter uses [Solid 2 and TypeScript](web/). Vite builds a local script
-for [GitHub Pages](docs/). The [Blood module](blood/) supplies four mask bytes
-at a time through WebAssembly. TypeScript handles the same operation while it
-loads and if the browser blocks it. Text and files stay on the device.
+for [GitHub Pages](docs/). The converter processes byte buffers locally.
+Tests check the format against the [Blood reference module](blood/).
+Text and files stay on the device.
 
 ## Run
 

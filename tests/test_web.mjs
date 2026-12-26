@@ -9,7 +9,7 @@ import { decode, encode } from "../web/codec.ts";
 const html = await readFile(new URL("../docs/index.html", import.meta.url), "utf8");
 const script = await readFile(new URL("../docs/assets/app.js", import.meta.url), "utf8");
 
-async function app(t, { clipboard, fetch, wasm = WebAssembly } = {}) {
+async function app(t, { clipboard } = {}) {
   const { window } = new JSDOM(html, {
     url: "https://example.test/ByteNoise/",
     runScripts: "outside-only",
@@ -17,7 +17,7 @@ async function app(t, { clipboard, fetch, wasm = WebAssembly } = {}) {
   });
   t.after(() => window.close());
   const downloads = [];
-  Object.assign(window, { TextDecoder, TextEncoder, URL, Blob, fetch, WebAssembly: wasm });
+  Object.assign(window, { TextDecoder, TextEncoder, URL, Blob });
   window.navigator.clipboard = clipboard;
   window.HTMLElement.prototype.scrollIntoView = () => {};
   window.HTMLAnchorElement.prototype.click = function () {
@@ -256,51 +256,30 @@ test("Sample switches from Decode to Encode and shortcuts convert the latest edi
   assert.equal(output.value, "");
 });
 
-test("the built app uses the deployed Blood mask after loading, including short tails", async t => {
-  const bytes = await readFile(new URL("../docs/assets/mask.wasm", import.meta.url));
-  const pending = Promise.withResolvers();
-  let url, calls = 0;
-  const { click, setMode, edit, output } = await app(t, {
-    fetch(request) { url = request.href; return pending.promise; },
-    wasm: {
-      instantiate(buffer) {
-        const { mask4 } = new WebAssembly.Instance(new WebAssembly.Module(buffer)).exports;
-        const exports = { mask4(start) { calls++; return mask4(start); } };
-        return { instance: { exports } };
-      },
-    },
-  });
-  assert.equal(url, "https://example.test/ByteNoise/assets/mask.wasm");
-  edit("A");
-  await click("convert");
-  assert.equal(output.value, "Ũ");
-  assert.equal(calls, 0);
-  pending.resolve(new Response(bytes));
-  await settle();
+test("the built app preserves the mask period and short tails", async t => {
+  const { click, setMode, edit, output } = await app(t);
   for (let tail = 0; tail < 4; tail++) {
     const text = "🙂".repeat(65) + "a".repeat(tail);
-    const code = encode(text);
-    const expected = Math.ceil(code.length / 4);
+    const code = Array.from(new TextEncoder().encode(text), (byte, i) =>
+      String.fromCharCode(0x100 + (byte ^ ((73 * i + 41) % 256)))
+    ).join("");
     await setMode("encode");
     edit(text);
-    calls = 0;
     await click("convert");
     assert.equal(output.value, code);
-    assert.equal(calls, expected);
     await setMode("decode");
     edit(code);
     await click("convert");
     assert.equal(output.value, text);
-    assert.equal(calls, 2 * expected);
   }
 });
 
-test("an incompatible module cannot corrupt the output", async t => {
-  const { edit, click, output } = await app(t, {
-    fetch: async () => new Response(new Uint8Array()),
-    wasm: { instantiate: () => ({ instance: { exports: { mask4: () => 0 } } }) },
-  });
-  edit("A");
-  await click("convert");
-  assert.equal(output.value, "Ũ");
+test("zero bytes and alphabet boundaries are exact", () => {
+  assert.equal(encode(")"), "\u0100");
+  assert.equal(decode("\u0100"), ")");
+  for (const char of ["\u00ff", "\u0200", "🙂", "\ud800"]) {
+    assert.throws(() => decode(encode("A") + char + "!"), {
+      message: "Invalid ByteNoise character: " + JSON.stringify(char),
+    });
+  }
 });
