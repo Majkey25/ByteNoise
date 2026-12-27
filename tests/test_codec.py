@@ -43,6 +43,16 @@ class CodecTest(unittest.TestCase):
         # Allow room for buffers and interpreter overhead, but no per-byte strings.
         self.assertLess(peak, 8 * MAX_TEXT_BYTES)
 
+    @unittest.skipIf(tracemalloc.is_tracing(), "Requires a fresh allocation trace")
+    def test_spaced_paste_bounds_temporary_allocations(self) -> None:
+        text = "A" * (MAX_INPUT_CHARS // 4)
+        code = " ".join(encode(text))
+        tracemalloc.start()
+        self.addCleanup(tracemalloc.stop)
+        self.assertEqual(decode(code), text)
+        _, peak = tracemalloc.get_traced_memory()
+        self.assertLess(peak, 8 * MAX_INPUT_CHARS)
+
     def test_zero_bytes_and_invalid_alphabet_boundaries(self) -> None:
         for text in ("", ")", "\0" * 256 + ")", ")\0"):
             self.assertEqual(decode(encode(text)), text)

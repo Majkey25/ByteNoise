@@ -48,7 +48,11 @@ def encode(text: str) -> str:
 
 def compact(code: str) -> str:
     check_input(code)
-    return "".join(code.split())
+    # A spaced paste can otherwise allocate one short string per character.
+    size = 32 * 1024
+    return "".join(
+        "".join(code[i : i + size].split()) for i in range(0, len(code), size)
+    )
 
 
 def code_blocks(code: str) -> list[str]:
@@ -67,7 +71,10 @@ def code_blocks(code: str) -> list[str]:
 
 
 def decode_block(code: str) -> str:
-    code = compact(code)
+    return _decode_compact(compact(code))
+
+
+def _decode_compact(code: str) -> str:
     if invalid := _INVALID.search(code):
         raise ValueError(f"Invalid ByteNoise character: {invalid.group()!r}")
     # Each validated U+01xx character stores one byte in its low octet.
@@ -83,7 +90,4 @@ def decode_block(code: str) -> str:
 
 
 def decode(code: str) -> str:
-    blocks = code_blocks(code)
-    if len(blocks) > 1:
-        return "\n\n".join(decode_block(block) for block in blocks)
-    return decode_block(code)
+    return "\n\n".join(_decode_compact(block) for block in code_blocks(code))

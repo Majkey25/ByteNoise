@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4
+
+- Reduce peak memory when decoding pasted text with spaces between characters.
+  Preserve the size limit and the boundaries between independently encoded blocks.
+
 ## 0.1.3
 
 - Speed up text conversion on the desktop and in the browser. The format,
