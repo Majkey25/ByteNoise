@@ -19,8 +19,10 @@ GitHub Pages version:
 https://majkey25.github.io/ByteNoise/
 ```
 
-The web app is static HTML/CSS/JavaScript in [`docs/`](docs/). It has no build
-step and no runtime dependencies.
+The converter uses [Solid 2 and TypeScript](web/). Vite builds a local script
+for [GitHub Pages](docs/). The converter processes byte buffers locally.
+Tests check the format against the [Blood reference module](blood/).
+Text and files stay on the device.
 
 ## Run
 
@@ -53,13 +55,24 @@ python -m bytenoise
 - Ignore pasted spaces and line breaks while decoding.
 - Open a UTF-8 text file through a file picker.
 - Save or copy converted output.
-- No third-party runtime dependencies.
+- The desktop app uses only the Python standard library.
 
 Both apps encode up to 1 MiB of UTF-8 text and decode up to 1,048,576 input
 characters, including whitespace. Files are limited to 2 MiB so saved ByteNoise
 output can be opened again. Oversized or unreadable files leave existing input intact.
 
 ## How It Works
+
+Try encoding `A`. Its UTF-8 byte is 65. At position zero the mask is 41, so the masked byte is 104 and the output is `Ũ` (U+0168).
+
+```mermaid
+flowchart LR
+    A["A"] -->|UTF-8| B["65"]
+    B -->|XOR 41| C["104"]
+    C -->|Add 256| D["Ũ"]
+```
+
+Reverse the steps to recover `A`. For a character such as `č`, UTF-8 produces two bytes, so you get two output characters. The [codec](src/bytenoise/codec.py) restarts the mask for each blank-line-separated block. Keep that separator when pasting two independently encoded messages.
 
 ByteNoise encodes text as UTF-8 bytes, XORs each byte with a deterministic mask,
 then stores each result as a Unicode character starting at `0x0100`.
@@ -78,6 +91,8 @@ format for backward compatibility.
 .
 ├── ByteNoise.pyw              # Windows double-click launcher
 ├── docs/                      # GitHub Pages web app
+├── web/                       # Solid converter and TypeScript codec
+├── blood/                     # WebAssembly mask source and verification
 ├── src/bytenoise/             # Desktop app package
 ├── .github/workflows/         # CI and Pages deployment
 ├── README.md
@@ -105,16 +120,22 @@ python -m compileall -q ByteNoise.pyw src/bytenoise
 python -m pip install ruff
 ruff check .
 python -m unittest discover -s tests -v
-node --test tests/test_web.mjs
 python -m pip install --require-hashes --only-binary=:all: -r requirements-build.txt
 python -m build --no-isolation
 ```
 
-Check the static web app locally:
+Use Node.js 24.15+ LTS or 26+ to build and test the web app. The build writes
+`docs/assets/app.js`. Pages builds the same file before publishing.
 
 ```powershell
+npm ci
+npm test
 python -m http.server 8765 --directory docs
 ```
+
+## Contributing
+
+Anyone can contribute. See [Contributing](CONTRIBUTING.md) for the fork-and-PR process and how to check your change.
 
 ## License
 
