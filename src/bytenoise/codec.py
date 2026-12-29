@@ -22,6 +22,7 @@ def mask(index: int) -> int:
 _MASK_CHUNK = bytes(mask(i) for i in range(SIZE)) * 256
 _ALPHABET = "".join(chr(FIRST + i) for i in range(SIZE))
 _INVALID = re.compile(r"[^\u0100-\u01ff]")
+_BLANK_LINE = re.compile(r"\n\s*\n")
 
 
 def _mask_chunk(data: bytes) -> bytes:
@@ -57,16 +58,24 @@ def compact(code: str) -> str:
 
 def code_blocks(code: str) -> list[str]:
     check_input(code)
+    # Unwrapped ByteNoise consists entirely of letters. Validation comes later.
+    if code.isalpha():
+        return [code]
+
+    # Fold str.splitlines() boundaries, counting CRLF as a single line ending.
+    code = code.replace("\r\n", "\n")
+    for ending in "\r\v\f\x1c\x1d\x1e\x85\u2028\u2029":
+        code = code.replace(ending, "\n")
+
+    # Split only between blocks. A wrapped paste can have one line per glyph.
     blocks: list[str] = []
-    current: list[str] = []
-    for line in code.splitlines():
-        if line.strip():
-            current.append(line)
-        elif current:
-            blocks.append(compact("".join(current)))
-            current = []
-    if current:
-        blocks.append(compact("".join(current)))
+    start = 0
+    for gap in _BLANK_LINE.finditer(code):
+        if block := compact(code[start : gap.start()]):
+            blocks.append(block)
+        start = gap.end()
+    if block := compact(code[start:]):
+        blocks.append(block)
     return blocks
 
 

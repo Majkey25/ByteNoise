@@ -44,14 +44,18 @@ class CodecTest(unittest.TestCase):
         self.assertLess(peak, 8 * MAX_TEXT_BYTES)
 
     @unittest.skipIf(tracemalloc.is_tracing(), "Requires a fresh allocation trace")
-    def test_spaced_paste_bounds_temporary_allocations(self) -> None:
+    def test_paste_bounds_temporary_allocations(self) -> None:
         text = "A" * (MAX_INPUT_CHARS // 4)
-        code = " ".join(encode(text))
-        tracemalloc.start()
-        self.addCleanup(tracemalloc.stop)
-        self.assertEqual(decode(code), text)
-        _, peak = tracemalloc.get_traced_memory()
-        self.assertLess(peak, 8 * MAX_INPUT_CHARS)
+        for separator in (" ", "\n"):
+            with self.subTest(separator=separator):
+                code = separator.join(encode(text))
+                tracemalloc.start()
+                try:
+                    self.assertEqual(decode(code), text)
+                    _, peak = tracemalloc.get_traced_memory()
+                finally:
+                    tracemalloc.stop()
+                self.assertLess(peak, 8 * MAX_INPUT_CHARS)
 
     def test_zero_bytes_and_invalid_alphabet_boundaries(self) -> None:
         for text in ("", ")", "\0" * 256 + ")", ")\0"):
@@ -78,6 +82,13 @@ class CodecTest(unittest.TestCase):
     def test_decode_multiple_pasted_blocks(self) -> None:
         code = f"{encode('first block')}\n\n{encode('second block')}"
         self.assertEqual(decode(code), "first block\n\nsecond block")
+
+    def test_wrapped_blocks_and_whitespace_only_lines(self) -> None:
+        for end in ("\r\n", *"\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029"):
+            with self.subTest(end=end):
+                first = end.join(encode("ž🙂"))
+                code = f"{end}{first}{end}\t\u00a0{end}{encode('B')}{end}"
+                self.assertEqual(decode(code), "ž🙂\n\nB")
 
     def test_decode_legacy_direct_offset(self) -> None:
         self.assertTrue(
