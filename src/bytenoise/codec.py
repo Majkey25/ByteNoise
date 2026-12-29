@@ -22,6 +22,11 @@ def mask(index: int) -> int:
 _MASK_CHUNK = bytes(mask(i) for i in range(SIZE)) * 256
 _ALPHABET = "".join(chr(FIRST + i) for i in range(SIZE))
 _INVALID = re.compile(r"[^\u0100-\u01ff]")
+# Single-character line boundaries recognized by str.splitlines().
+_LINE_ENDS = "\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029"
+_BLANK_LINES = {end: re.compile(rf"{end}\s*{end}") for end in _LINE_ENDS}
+# When lone CR and LF coexist, never backtrack into the middle of a CRLF.
+_MIXED_CRLF = re.compile(rf"(?>\r\n|[{_LINE_ENDS}])\s*[{_LINE_ENDS}]")
 
 
 def _mask_chunk(data: bytes) -> bytes:
@@ -46,28 +51,70 @@ def encode(text: str) -> str:
     return charmap_decode(data, "strict", _ALPHABET)[0]
 
 
+def _unwrapped(code: str) -> str | None:
+    # Keep a trimmed copy only if it can serve as the complete block.
+    code = code.strip()
+    # Check common separators before scanning a long prefix letter by letter.
+    if "\n" in code or " " in code:
+        return None
+    return code if code.isalpha() else None
+
+
 def compact(code: str) -> str:
     check_input(code)
-    return "".join(code.split())
+    if block := _unwrapped(code):
+        return block
+    # A spaced paste can otherwise allocate one short string per character.
+    size = 32 * 1024
+    if len(code) <= size:
+        return "".join(code.split())
+    return "".join(
+        "".join(code[i : i + size].split()) for i in range(0, len(code), size)
+    )
+
+
+def _blank_line_pattern(code: str) -> re.Pattern[str] | None:
+    ends = [end for end in _LINE_ENDS if end in code]
+    if not ends:
+        return None
+    # When every CR is paired, LF identifies each break in LF and CRLF text.
+    if "\r" in ends and code.count("\r") == code.count("\r\n"):
+        ends.remove("\r")
+    if len(ends) == 1:
+        return _BLANK_LINES[ends[0]]
+    if "\r" in ends and "\n" in ends:
+        return _MIXED_CRLF
+    boundary = f"[{''.join(ends)}]"
+    return re.compile(rf"{boundary}\s*{boundary}")
 
 
 def code_blocks(code: str) -> list[str]:
     check_input(code)
+    if block := _unwrapped(code):
+        return [block]
+
+    # Ignore padding when choosing the pattern, then search the original paste.
+    pattern = _blank_line_pattern(code.strip())
+    if pattern is None:
+        return [block] if (block := compact(code)) else []
+
+    # Split only between blocks. A wrapped paste can have one line per glyph.
     blocks: list[str] = []
-    current: list[str] = []
-    for line in code.splitlines():
-        if line.strip():
-            current.append(line)
-        elif current:
-            blocks.append(compact("".join(current)))
-            current = []
-    if current:
-        blocks.append(compact("".join(current)))
+    start = 0
+    for gap in pattern.finditer(code):
+        if block := compact(code[start : gap.start()]):
+            blocks.append(block)
+        start = gap.end()
+    if block := compact(code[start:]):
+        blocks.append(block)
     return blocks
 
 
 def decode_block(code: str) -> str:
-    code = compact(code)
+    return _decode_compact(compact(code))
+
+
+def _decode_compact(code: str) -> str:
     if invalid := _INVALID.search(code):
         raise ValueError(f"Invalid ByteNoise character: {invalid.group()!r}")
     # Each validated U+01xx character stores one byte in its low octet.
@@ -83,7 +130,4 @@ def decode_block(code: str) -> str:
 
 
 def decode(code: str) -> str:
-    blocks = code_blocks(code)
-    if len(blocks) > 1:
-        return "\n\n".join(decode_block(block) for block in blocks)
-    return decode_block(code)
+    return "\n\n".join(_decode_compact(block) for block in code_blocks(code))
