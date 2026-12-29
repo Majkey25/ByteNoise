@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5
+
+- Reduce peak memory when the desktop app decodes text wrapped across many lines.
+  Blank lines still separate encoded blocks, including text with mixed line endings.
+
 ## 0.1.4
 
 - Reduce peak memory when decoding pasted text with spaces between characters.
