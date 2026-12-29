@@ -47,8 +47,19 @@ def encode(text: str) -> str:
     return charmap_decode(data, "strict", _ALPHABET)[0]
 
 
+def _unwrapped(code: str) -> str | None:
+    # Keep a trimmed copy only if it can serve as the complete block.
+    code = code.strip()
+    # Check common separators before scanning a long prefix letter by letter.
+    if "\n" in code or " " in code:
+        return None
+    return code if code.isalpha() else None
+
+
 def compact(code: str) -> str:
     check_input(code)
+    if block := _unwrapped(code):
+        return block
     # A spaced paste can otherwise allocate one short string per character.
     size = 32 * 1024
     return "".join(
@@ -58,9 +69,8 @@ def compact(code: str) -> str:
 
 def code_blocks(code: str) -> list[str]:
     check_input(code)
-    # Unwrapped ByteNoise consists entirely of letters. Validation comes later.
-    if code.isalpha():
-        return [code]
+    if block := _unwrapped(code):
+        return [block]
 
     # Fold str.splitlines() boundaries, counting CRLF as a single line ending.
     code = code.replace("\r\n", "\n")

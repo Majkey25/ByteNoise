@@ -57,6 +57,17 @@ class CodecTest(unittest.TestCase):
                     tracemalloc.stop()
                 self.assertLess(peak, 8 * MAX_INPUT_CHARS)
 
+    @unittest.skipIf(tracemalloc.is_tracing(), "Requires a fresh allocation trace")
+    def test_compact_blocks_avoid_extra_copies(self) -> None:
+        first = "A" * (MAX_INPUT_CHARS - 5)
+        code = encode(first) + "\r\n\r\n" + encode("B")
+        expected = first + "\n\nB"
+        tracemalloc.start()
+        self.addCleanup(tracemalloc.stop)
+        self.assertEqual(decode(code), expected)
+        _, peak = tracemalloc.get_traced_memory()
+        self.assertLess(peak, 7 * MAX_INPUT_CHARS)
+
     def test_zero_bytes_and_invalid_alphabet_boundaries(self) -> None:
         for text in ("", ")", "\0" * 256 + ")", ")\0"):
             self.assertEqual(decode(encode(text)), text)
