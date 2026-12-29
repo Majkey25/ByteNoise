@@ -68,6 +68,17 @@ class CodecTest(unittest.TestCase):
         _, peak = tracemalloc.get_traced_memory()
         self.assertLess(peak, 7 * MAX_INPUT_CHARS)
 
+    @unittest.skipIf(tracemalloc.is_tracing(), "Requires a fresh allocation trace")
+    def test_many_blocks_avoid_normalizing_the_whole_paste(self) -> None:
+        text = "abc " * 128
+        code = "\r\n\r\n".join([encode(text)] * 1024)
+        expected = "\n\n".join([text] * 1024)
+        tracemalloc.start()
+        self.addCleanup(tracemalloc.stop)
+        self.assertEqual(decode(code), expected)
+        _, peak = tracemalloc.get_traced_memory()
+        self.assertLess(peak, 2 * MAX_INPUT_CHARS)
+
     def test_zero_bytes_and_invalid_alphabet_boundaries(self) -> None:
         for text in ("", ")", "\0" * 256 + ")", ")\0"):
             self.assertEqual(decode(encode(text)), text)
@@ -100,6 +111,11 @@ class CodecTest(unittest.TestCase):
                 first = end.join(encode("ž🙂"))
                 code = f"{end}{first}{end}\t\u00a0{end}{encode('B')}{end}"
                 self.assertEqual(decode(code), "ž🙂\n\nB")
+
+    def test_crlf_stays_one_break_among_mixed_endings(self) -> None:
+        first = "\r\n".join(encode("AB"))
+        for gap in ("\r\u2029", "\u2029\n"):
+            self.assertEqual(decode(first + gap + encode("C")), "AB\n\nC")
 
     def test_decode_legacy_direct_offset(self) -> None:
         self.assertTrue(

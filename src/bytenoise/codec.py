@@ -22,7 +22,11 @@ def mask(index: int) -> int:
 _MASK_CHUNK = bytes(mask(i) for i in range(SIZE)) * 256
 _ALPHABET = "".join(chr(FIRST + i) for i in range(SIZE))
 _INVALID = re.compile(r"[^\u0100-\u01ff]")
-_BLANK_LINE = re.compile(r"\n\s*\n")
+# Single-character line boundaries recognized by str.splitlines().
+_LINE_ENDS = "\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029"
+_BLANK_LINES = {end: re.compile(rf"{end}\s*{end}") for end in _LINE_ENDS}
+# When lone CR and LF coexist, never backtrack into the middle of a CRLF.
+_MIXED_CRLF = re.compile(rf"(?>\r\n|[{_LINE_ENDS}])\s*[{_LINE_ENDS}]")
 
 
 def _mask_chunk(data: bytes) -> bytes:
@@ -62,9 +66,26 @@ def compact(code: str) -> str:
         return block
     # A spaced paste can otherwise allocate one short string per character.
     size = 32 * 1024
+    if len(code) <= size:
+        return "".join(code.split())
     return "".join(
         "".join(code[i : i + size].split()) for i in range(0, len(code), size)
     )
+
+
+def _blank_line_pattern(code: str) -> re.Pattern[str] | None:
+    ends = [end for end in _LINE_ENDS if end in code]
+    if not ends:
+        return None
+    # When every CR is paired, LF identifies each break in LF and CRLF text.
+    if "\r" in ends and code.count("\r") == code.count("\r\n"):
+        ends.remove("\r")
+    if len(ends) == 1:
+        return _BLANK_LINES[ends[0]]
+    if "\r" in ends and "\n" in ends:
+        return _MIXED_CRLF
+    boundary = f"[{''.join(ends)}]"
+    return re.compile(rf"{boundary}\s*{boundary}")
 
 
 def code_blocks(code: str) -> list[str]:
@@ -72,15 +93,15 @@ def code_blocks(code: str) -> list[str]:
     if block := _unwrapped(code):
         return [block]
 
-    # Fold str.splitlines() boundaries, counting CRLF as a single line ending.
-    code = code.replace("\r\n", "\n")
-    for ending in "\r\v\f\x1c\x1d\x1e\x85\u2028\u2029":
-        code = code.replace(ending, "\n")
+    # Ignore padding when choosing the pattern, then search the original paste.
+    pattern = _blank_line_pattern(code.strip())
+    if pattern is None:
+        return [block] if (block := compact(code)) else []
 
     # Split only between blocks. A wrapped paste can have one line per glyph.
     blocks: list[str] = []
     start = 0
-    for gap in _BLANK_LINE.finditer(code):
+    for gap in pattern.finditer(code):
         if block := compact(code[start : gap.start()]):
             blocks.append(block)
         start = gap.end()
